@@ -204,7 +204,7 @@ func TestDownListingFailureIsNotReportedAsNothingToRemove(t *testing.T) {
 
 // TestDown_ConcurrencyIsBoundedAcrossServices guards against the same
 // per-service budget leak fixed on restart.go and in the stop plan:
-// InReverseDependencyOrder dispatches independent services concurrently, so
+// the plan dispatches independent services concurrently, so
 // a limiter created fresh inside removeContainers for each service visit
 // would let each one spend its own maxConcurrency budget at the same time.
 func TestDown_ConcurrencyIsBoundedAcrossServices(t *testing.T) {

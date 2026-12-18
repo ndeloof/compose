@@ -42,7 +42,6 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/docker/compose/v5/internal/depgraph"
 	composeprogress "github.com/docker/compose/v5/internal/progress"
 	"github.com/docker/compose/v5/pkg/api"
 )
@@ -82,7 +81,7 @@ func (s *Service) doBuildClassic(ctx context.Context, project *types.Project, se
 		return -1
 	}
 
-	err = depgraph.InDependencyOrder(ctx, project, func(ctx context.Context, name string) error {
+	err = walkInDependencyOrder(ctx, project, func(ctx context.Context, name string) error {
 		trace.SpanFromContext(ctx).SetAttributes(attribute.String("builder", "classic"))
 		service, ok := serviceToBuild[name]
 		if !ok {
@@ -106,7 +105,7 @@ func (s *Service) doBuildClassic(ctx context.Context, project *types.Project, se
 			return s.backend.Push(ctx, project, api.PushOptions{})
 		}
 		return nil
-	}, depgraph.WithMaxConcurrency(s.backend.MaxConcurrency()))
+	}, s.backend.MaxConcurrency())
 	if err != nil {
 		return nil, err
 	}

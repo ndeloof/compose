@@ -31,18 +31,19 @@ not guessable from local reading.
   SDK contract (interface `Compose` + option structs); `pkg/compose` is the
   backend implementation (`NewComposeService`). Everything else under `pkg/`
   is exported for historical reasons, not as a stability promise.
-- **Two lifecycle engines coexist.** The plan-based reconciler
+- **Lifecycle operations are plans.** The plan-based reconciler
   (`pkg/compose/reconcile.go`) is entered through `reconcile()`, called from
   `preparePlan` in `create.go` (behind `create`, `up`, `scale`, `watch`
-  rebuilds and the dependencies of `run`) and directly from `start()` in
-  `start.go`. The `run` target itself bypasses the plan: `doPrepareRun`
-  calls `createContainer` directly. `ReconcileScope` selects the phases the
-  plan covers: Create (`create`), Create+Start (`up`, `scale`, `watch`
-  rebuilds) or Start only (`compose start`) — the plan does start
-  containers (`OpStartContainer`);
-  interactive `up` only runs the two phases of its plan separately. `stop`,
-  `restart`, `down` and the classic build still walk
-  `InDependencyOrder`/`InReverseDependencyOrder` (`internal/depgraph`).
+  rebuilds and the dependencies of `run`) and directly from `start()`,
+  `stop()`, `restart()` and `down()`. The `run` target itself bypasses the
+  plan: `doPrepareRun` calls `createContainer` directly. `ReconcileScope`
+  selects what the plan covers: Create (`create`), Create+Start (`up`,
+  `scale`, `watch` rebuilds), Start (`compose start`), Stop (`stop`),
+  Restart (`restart`) or Down (`down`) — the plan does start containers
+  (`OpStartContainer`); interactive `up` only runs the two phases of its plan
+  separately. The one walk of the services in dependency order left is the
+  classic build's (`internal/build/dependency_walk.go`): do not add another,
+  order operations in the plan instead.
 - **Operation convention**: exported `composeService` methods wrap the work
   in `Run(ctx, …, "opname")`, which drives the `EventProcessor`
   (`Start`/`On`/`Done`) used for progress display. Unexported methods

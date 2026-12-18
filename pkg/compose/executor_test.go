@@ -70,10 +70,9 @@ func (t *peakConcurrencyTracker) Peak() int {
 }
 
 // nIndependentServiceContainers builds n services with no depends_on between
-// them — so InDependencyOrder/InReverseDependencyOrder dispatches them
-// concurrently — plus one non-oneoff container per service, used to assert a
-// limiter shared across service visits (see TestDown/TestStop
-// ConcurrencyIsBoundedAcrossServices).
+// them — so the plan dispatches them concurrently — plus one non-oneoff
+// container per service, used to assert a limiter shared across service visits
+// (see TestDown/TestStop ConcurrencyIsBoundedAcrossServices).
 func nIndependentServiceContainers(n int) (*types.Project, []container.Summary) {
 	project := &types.Project{Name: "prj", Services: types.Services{}}
 	var containers []container.Summary

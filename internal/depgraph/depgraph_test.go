@@ -17,18 +17,13 @@
 package depgraph
 
 import (
-	"context"
-	"sort"
 	"strconv"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/compose-spec/compose-go/v2/types"
 	"gotest.tools/v3/assert"
 	is "gotest.tools/v3/assert/cmp"
-
-	"github.com/docker/compose/v5/pkg/utils"
 )
 
 func createTestProject() *types.Project {
@@ -49,65 +44,6 @@ func createTestProject() *types.Project {
 			},
 		},
 	}
-}
-
-func TestTraversalWithMultipleParents(t *testing.T) {
-	dependent := types.ServiceConfig{
-		Name: "dependent", WorkloadSpec: types.WorkloadSpec{DependsOn: make(types.DependsOnConfig)},
-	}
-
-	project := types.Project{
-		Services: types.Services{"dependent": dependent},
-	}
-
-	for i := range 100 {
-		name := "svc_" + strconv.Itoa(i+1)
-		dependent.DependsOn[name] = types.ServiceDependency{}
-		project.Services[name] = types.ServiceConfig{Name: name}
-	}
-
-	svc := make(chan string, 10)
-	seen := make(map[string]int)
-	done := make(chan struct{})
-	go func() {
-		for service := range svc {
-			seen[service]++
-		}
-		done <- struct{}{}
-	}()
-
-	err := InDependencyOrder(t.Context(), &project, func(ctx context.Context, service string) error {
-		svc <- service
-		return nil
-	})
-	assert.NilError(t, err, "Error during iteration")
-	close(svc)
-	<-done
-
-	assert.Check(t, is.Len(seen, 101))
-	for svc, count := range seen {
-		assert.Equal(t, 1, count, "Service: %s", svc)
-	}
-}
-
-func TestInDependencyUpCommandOrder(t *testing.T) {
-	var order []string
-	err := InDependencyOrder(t.Context(), createTestProject(), func(ctx context.Context, service string) error {
-		order = append(order, service)
-		return nil
-	})
-	assert.NilError(t, err, "Error during iteration")
-	assert.DeepEqual(t, []string{"test3", "test2", "test1"}, order)
-}
-
-func TestInDependencyReverseDownCommandOrder(t *testing.T) {
-	var order []string
-	err := InReverseDependencyOrder(t.Context(), createTestProject(), func(ctx context.Context, service string) error {
-		order = append(order, service)
-		return nil
-	})
-	assert.NilError(t, err, "Error during iteration")
-	assert.DeepEqual(t, []string{"test1", "test2", "test3"}, order)
 }
 
 func TestWithDependents(t *testing.T) {
@@ -374,91 +310,6 @@ func isVertexEqual(a, b Vertex) bool {
 		a.Service == b.Service &&
 		childrenEquality &&
 		parentEquality
-}
-
-func TestWith_RootNodesAndUp(t *testing.T) {
-	graph := &Graph{
-		lock:     sync.RWMutex{},
-		Vertices: map[string]*Vertex{},
-	}
-
-	/** graph topology:
-	           A   B
-		      / \ / \
-		     G   C   E
-		          \ /
-		           D
-		           |
-		           F
-	*/
-
-	graph.AddVertex("A", "A", 0)
-	graph.AddVertex("B", "B", 0)
-	graph.AddVertex("C", "C", 0)
-	graph.AddVertex("D", "D", 0)
-	graph.AddVertex("E", "E", 0)
-	graph.AddVertex("F", "F", 0)
-	graph.AddVertex("G", "G", 0)
-
-	_ = graph.AddEdge("C", "A")
-	_ = graph.AddEdge("C", "B")
-	_ = graph.AddEdge("E", "B")
-	_ = graph.AddEdge("D", "C")
-	_ = graph.AddEdge("D", "E")
-	_ = graph.AddEdge("F", "D")
-	_ = graph.AddEdge("G", "A")
-
-	tests := []struct {
-		name  string
-		nodes []string
-		want  []string
-	}{
-		{
-			name:  "whole graph",
-			nodes: []string{"A", "B"},
-			want:  []string{"A", "B", "C", "D", "E", "F", "G"},
-		},
-		{
-			name:  "only leaves",
-			nodes: []string{"F", "G"},
-			want:  []string{"F", "G"},
-		},
-		{
-			name:  "simple dependent",
-			nodes: []string{"D"},
-			want:  []string{"D", "F"},
-		},
-		{
-			name:  "diamond dependents",
-			nodes: []string{"B"},
-			want:  []string{"B", "C", "D", "E", "F"},
-		},
-		{
-			name:  "partial graph",
-			nodes: []string{"A"},
-			want:  []string{"A", "C", "D", "F", "G"},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			mx := sync.Mutex{}
-			expected := utils.Set[string]{}
-			expected.AddAll("C", "G", "D", "F")
-			var visited []string
-
-			gt := downDirectionTraversal(func(ctx context.Context, s string) error {
-				mx.Lock()
-				defer mx.Unlock()
-				visited = append(visited, s)
-				return nil
-			})
-			WithRootNodesAndDown(tt.nodes)(gt)
-			err := gt.visit(t.Context(), graph)
-			assert.NilError(t, err)
-			sort.Strings(visited)
-			assert.DeepEqual(t, tt.want, visited)
-		})
-	}
 }
 
 func serviceDependingOn(name string, dependencies ...string) types.ServiceConfig {

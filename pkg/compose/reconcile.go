@@ -129,9 +129,9 @@ type reconciler struct {
 	// startChainEnds tracks the nodes ending each service's start-phase
 	// visit: the last node of the replica chain, or — when nothing had to
 	// start — the dependency prerequisites the visit still evaluated. What a
-	// service_started dependent (or a wait node) hooks onto, matching
-	// InDependencyOrder semantics: a dependent's visit begins only once the
-	// dependency's whole visit (waits included) completed.
+	// service_started dependent (or a wait node) hooks onto: a
+	// dependent's visit begins only once the dependency's whole visit (waits
+	// included) completed.
 	startChainEnds map[string][]*planning.PlanNode
 	// stopEnds tracks, per service, the nodes ending its stop (ScopeStop):
 	// what a service it depends on waits for before it is stopped itself. A
